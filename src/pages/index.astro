@@ -9,9 +9,634 @@
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content={Astro.generator} />
 		<title>Mona Mayhem</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
 	</head>
 	<body>
-		<h1>Mona Mayhem</h1>
-		<p>Welcome to Mona Mayhem! Time to build a GitHub Contribution Battle Arena.</p>
+		<button id="theme-toggle" aria-label="Toggle color theme">🎨 THEME</button>
+
+		<h1 id="title">⚔ MONA MAYHEM ⚔</h1>
+
+		<div id="battle-form">
+			<input
+				type="text"
+				id="player1"
+				value="torvalds"
+				placeholder="PLAYER 1"
+				aria-label="Player 1 GitHub username"
+				maxlength="39"
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<span class="vs-badge" aria-hidden="true">VS</span>
+			<input
+				type="text"
+				id="player2"
+				value="BartoszStarczewski"
+				placeholder="PLAYER 2"
+				aria-label="Player 2 GitHub username"
+				maxlength="39"
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<button id="battle-btn" aria-label="Start the battle">⚡ BATTLE!</button>
+		</div>
+
+		<div id="validation-error" aria-live="assertive" role="status"></div>
+
+		<div id="results" aria-live="polite"></div>
+
+		<style is:global>
+			/* ─── CSS custom properties (default: green/purple theme) ─── */
+			:root {
+				--color-primary: #5fed83;
+				--color-secondary: #8a2be2;
+				--color-bg: #0d1117;
+				--color-card-bg: #161b22;
+				--color-border: #30363d;
+				--color-text: #c9d1d9;
+				--color-title-shadow: #5fed83;
+				--color-vs: #5fed83;
+				--color-vs-alt: #8a2be2;
+				--color-input-focus: #5fed83;
+				--color-error: #ff4d4d;
+				--color-btn-bg: #5fed83;
+				--color-btn-text: #0d1117;
+				--color-winner-glow: #5fed83;
+				--color-loser: #666;
+			}
+
+			/* ─── Alternative blue/orange theme ─── */
+			:root.theme-alt {
+				--color-primary: #00f5ff;
+				--color-secondary: #ff6b35;
+				--color-title-shadow: #00f5ff;
+				--color-vs: #00f5ff;
+				--color-vs-alt: #ff6b35;
+				--color-input-focus: #00f5ff;
+				--color-btn-bg: #00f5ff;
+				--color-winner-glow: #00f5ff;
+			}
+
+			/* ─── Keyframes ─── */
+			@keyframes neon-pulse {
+				0%, 100% { text-shadow: 0 0 5px var(--color-primary), 0 0 20px var(--color-primary), 0 0 40px var(--color-primary); }
+				50% { text-shadow: 0 0 10px var(--color-primary), 0 0 40px var(--color-primary), 0 0 80px var(--color-primary), 0 0 120px var(--color-secondary); }
+			}
+
+			@keyframes flicker {
+				0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+				20%, 24%, 55% { opacity: 0.7; }
+			}
+
+			@keyframes float-in {
+				from { opacity: 0; transform: translateY(30px); }
+				to { opacity: 1; transform: translateY(0); }
+			}
+
+			@keyframes vs-shift {
+				0%   { color: var(--color-vs); transform: scale(1);   text-shadow: 0 0 10px var(--color-vs); }
+				50%  { color: var(--color-vs-alt); transform: scale(1.4); text-shadow: 0 0 20px var(--color-vs-alt), 0 0 40px var(--color-vs-alt); }
+				100% { color: var(--color-vs); transform: scale(1);   text-shadow: 0 0 10px var(--color-vs); }
+			}
+
+			@keyframes loading-shift {
+				0%   { color: var(--color-primary); }
+				50%  { color: var(--color-secondary); }
+				100% { color: var(--color-primary); }
+			}
+
+			@keyframes username-glow {
+				0%, 100% { text-shadow: 0 0 6px var(--color-primary); }
+				50%       { text-shadow: 0 0 14px var(--color-primary), 0 0 28px var(--color-secondary); }
+			}
+
+			@keyframes error-pulse {
+				0%, 100% { border-color: var(--color-error); box-shadow: 0 0 8px var(--color-error); }
+				50%       { border-color: #ff8080; box-shadow: 0 0 20px var(--color-error); }
+			}
+
+			@keyframes error-glow {
+				0%, 100% { box-shadow: 0 0 8px var(--color-error); }
+				50%       { box-shadow: 0 0 24px var(--color-error); }
+			}
+
+			/* ─── Base reset / typography ─── */
+			*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+			body {
+				background: var(--color-bg);
+				color: var(--color-text);
+				font-family: 'Press Start 2P', monospace;
+				min-height: 100vh;
+				padding: 2rem 1rem 4rem;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 2rem;
+				position: relative;
+				overflow-x: hidden;
+			}
+
+			/* CRT scanlines */
+			body::before {
+				content: '';
+				position: fixed;
+				inset: 0;
+				background: repeating-linear-gradient(
+					0deg,
+					transparent,
+					transparent 2px,
+					rgba(0,0,0,0.03) 2px,
+					rgba(0,0,0,0.03) 4px
+				);
+				pointer-events: none;
+				z-index: 999;
+			}
+
+			/* ─── Theme toggle button ─── */
+			#theme-toggle {
+				position: fixed;
+				top: 1rem;
+				right: 1rem;
+				background: transparent;
+				border: 2px solid var(--color-primary);
+				color: var(--color-primary);
+				font-family: 'Press Start 2P', monospace;
+				font-size: 0.5rem;
+				padding: 0.4rem 0.6rem;
+				cursor: pointer;
+				z-index: 100;
+				transition: background 0.2s, color 0.2s;
+				letter-spacing: 0.05em;
+			}
+
+			#theme-toggle:hover,
+			#theme-toggle:focus-visible {
+				background: var(--color-primary);
+				color: var(--color-bg);
+				outline: none;
+			}
+
+			/* ─── Title ─── */
+			#title {
+				font-size: clamp(0.9rem, 3vw, 1.5rem);
+				color: var(--color-primary);
+				text-align: center;
+				animation: neon-pulse 2s ease-in-out infinite, flicker 6s linear infinite;
+				line-height: 1.6;
+				letter-spacing: 0.08em;
+			}
+
+			/* ─── Battle form ─── */
+			#battle-form {
+				display: flex;
+				align-items: center;
+				gap: 1rem;
+				flex-wrap: wrap;
+				justify-content: center;
+				animation: float-in 0.6s ease both;
+			}
+
+			#battle-form input {
+				background: var(--color-card-bg);
+				border: 2px solid var(--color-border);
+				color: var(--color-text);
+				font-family: 'Press Start 2P', monospace;
+				font-size: 0.6rem;
+				padding: 0.6rem 0.8rem;
+				width: 200px;
+				outline: none;
+				transition: border-color 0.2s, box-shadow 0.2s;
+			}
+
+			#battle-form input:focus-visible {
+				border-color: var(--color-input-focus);
+				box-shadow: 0 0 10px var(--color-input-focus);
+			}
+
+			#battle-form input.invalid {
+				border-color: var(--color-error);
+				animation: error-pulse 1s ease-in-out infinite;
+			}
+
+			.vs-badge {
+				font-size: 1.2rem;
+				font-weight: bold;
+				width: 80px;
+				text-align: center;
+				animation: vs-shift 1.5s ease-in-out infinite;
+				display: inline-block;
+			}
+
+			#battle-btn {
+				background: var(--color-btn-bg);
+				color: var(--color-btn-text);
+				border: none;
+				font-family: 'Press Start 2P', monospace;
+				font-size: 0.65rem;
+				padding: 0.7rem 1.2rem;
+				cursor: pointer;
+				transition: transform 0.1s, box-shadow 0.2s;
+				letter-spacing: 0.05em;
+			}
+
+			#battle-btn:hover,
+			#battle-btn:focus-visible {
+				transform: scale(1.05);
+				box-shadow: 0 0 16px var(--color-primary);
+				outline: none;
+			}
+
+			#battle-btn:active { transform: scale(0.97); }
+			#battle-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+			/* ─── Validation error ─── */
+			.validation-error {
+				color: var(--color-error);
+				font-size: 0.55rem;
+				text-align: center;
+				text-shadow: 0 0 8px var(--color-error);
+			}
+
+			/* ─── Results area ─── */
+			#results {
+				display: flex;
+				gap: 2rem;
+				align-items: flex-start;
+				justify-content: center;
+				flex-wrap: nowrap;
+				animation: float-in 0.5s ease both;
+				width: 100%;
+				max-width: 100%;
+			}
+
+			/* ─── Player card ─── */
+			.player-card {
+				background: var(--color-card-bg);
+				border: 2px solid var(--color-border);
+				padding: 1.2rem;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 0.8rem;
+				flex: 0 0 auto;
+			}
+
+			.player-card.winner {
+				border-color: var(--color-winner-glow);
+				box-shadow: 0 0 20px var(--color-winner-glow);
+			}
+
+			.player-card.loser {
+				opacity: 0.6;
+				filter: grayscale(0.4);
+			}
+
+			.player-card.error-card {
+				border-color: var(--color-error);
+				animation: error-glow 1.5s ease-in-out infinite;
+			}
+
+			.player-name {
+				font-size: 0.65rem;
+				color: var(--color-primary);
+				animation: username-glow 2s ease-in-out infinite;
+				word-break: break-all;
+				text-align: center;
+			}
+
+			.player-total {
+				font-size: 0.7rem;
+				color: var(--color-text);
+			}
+
+			.player-total span {
+				color: var(--color-primary);
+			}
+
+			.player-period {
+				font-size: 0.4rem;
+				color: #666;
+			}
+
+			/* ─── Contribution graph ─── */
+			.contrib-graph {
+				display: flex;
+				gap: 2px;
+				flex-wrap: nowrap;
+			}
+
+			.contrib-week {
+				display: flex;
+				flex-direction: column;
+				gap: 2px;
+			}
+
+			.contrib-day {
+				width: 10px;
+				height: 10px;
+				border-radius: 2px;
+				cursor: default;
+				transition: transform 0.1s;
+			}
+
+			.contrib-day:hover { transform: scale(1.5); }
+
+			/* ─── Loading state ─── */
+			.loading-text {
+				font-size: 0.55rem;
+				animation: loading-shift 1s ease-in-out infinite;
+				text-align: center;
+			}
+
+			/* ─── Error card text ─── */
+			.error-text {
+				font-size: 0.55rem;
+				color: var(--color-error);
+				text-align: center;
+				line-height: 1.8;
+			}
+
+			/* ─── Battle result banner ─── */
+			.battle-result {
+				font-size: clamp(0.6rem, 2vw, 0.85rem);
+				color: var(--color-primary);
+				text-align: center;
+				animation: neon-pulse 1.5s ease-in-out infinite;
+				margin-bottom: 0.5rem;
+				align-self: center;
+			}
+
+			/* ─── Responsive: tablet ─── */
+			@media (max-width: 1024px) {
+				#results {
+					flex-direction: column;
+					align-items: center;
+					flex-wrap: wrap;
+				}
+			}
+
+			/* ─── Responsive: mobile ─── */
+			@media (max-width: 600px) {
+				#battle-form {
+					flex-direction: column;
+				}
+
+				#battle-form input {
+					width: 100%;
+					max-width: 260px;
+				}
+
+				.vs-badge {
+					display: none;
+				}
+
+				#battle-btn {
+					width: 100%;
+					max-width: 260px;
+				}
+			}
+		</style>
+
+		<script>
+			// ─── Types ───────────────────────────────────────────────────
+			interface ContributionDay {
+				date: string;
+				count: number;
+				level: number;
+				color: string;
+			}
+
+			interface ContributionWeek {
+				days: ContributionDay[];
+			}
+
+			interface ContributionData {
+				weeks: ContributionWeek[];
+				colors_full: string[];
+				total_contributions: number;
+				from: string;
+				to: string;
+			}
+
+			interface ApiError {
+				error: string;
+			}
+
+			// ─── Helpers ─────────────────────────────────────────────────
+			function escapeHtml(str: string): string {
+				return str
+					.replace(/&/g, '&amp;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;')
+					.replace(/"/g, '&quot;')
+					.replace(/'/g, '&#39;');
+			}
+
+			function isContributionData(data: unknown): data is ContributionData {
+				if (typeof data !== 'object' || data === null) return false;
+				const d = data as Record<string, unknown>;
+				return (
+					Array.isArray(d['weeks']) &&
+					Array.isArray(d['colors_full']) &&
+					typeof d['total_contributions'] === 'number' &&
+					typeof d['from'] === 'string' &&
+					typeof d['to'] === 'string'
+				);
+			}
+
+			// ─── Theme toggle ─────────────────────────────────────────────
+			const themeBtn = document.getElementById('theme-toggle') as HTMLButtonElement;
+			const THEME_KEY = 'mona-mayhem-theme';
+
+			function applyTheme(alt: boolean): void {
+				document.documentElement.classList.toggle('theme-alt', alt);
+				// Label shows the theme that is currently active
+				themeBtn.textContent = alt ? '🎨 BLUE/ORANGE' : '🎨 GREEN/PURPLE';
+				themeBtn.setAttribute('aria-label', alt ? 'Switch to green/purple theme' : 'Switch to blue/orange theme');
+				localStorage.setItem(THEME_KEY, alt ? 'alt' : 'default');
+			}
+
+			// Restore saved theme
+			applyTheme(localStorage.getItem(THEME_KEY) === 'alt');
+
+			themeBtn.addEventListener('click', () => {
+				applyTheme(!document.documentElement.classList.contains('theme-alt'));
+			});
+
+			// ─── DOM refs ─────────────────────────────────────────────────
+			const p1Input = document.getElementById('player1') as HTMLInputElement;
+			const p2Input = document.getElementById('player2') as HTMLInputElement;
+			const battleBtn = document.getElementById('battle-btn') as HTMLButtonElement;
+			const resultsEl = document.getElementById('results') as HTMLElement;
+			const validationEl = document.getElementById('validation-error') as HTMLElement;
+
+			// ─── Validation ───────────────────────────────────────────────
+			const USERNAME_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/;
+
+			function validateUsername(val: string): boolean {
+				return USERNAME_RE.test(val.trim());
+			}
+
+			function clearValidationError(): void {
+				validationEl.textContent = '';
+				validationEl.className = '';
+				p1Input.classList.remove('invalid');
+				p2Input.classList.remove('invalid');
+			}
+
+			function showValidationError(msg: string, input?: HTMLInputElement): void {
+				validationEl.textContent = msg;
+				validationEl.className = 'validation-error';
+				if (input) {
+					input.classList.add('invalid');
+					input.focus();
+				}
+			}
+
+			// ─── Graph rendering ──────────────────────────────────────────
+			function renderGraph(data: ContributionData): string {
+				return data.weeks.map(week =>
+					`<div class="contrib-week">${
+						week.days.map(day => {
+							const title = escapeHtml(`${day.date}: ${day.count} contributions`);
+							const color = escapeHtml(day.color || '#161b22');
+							return `<div class="contrib-day" style="background:${color}" title="${title}" aria-label="${title}"></div>`;
+						}).join('')
+					}</div>`
+				).join('');
+			}
+
+			function renderCard(username: string, data: ContributionData, isWinner: boolean, isTie: boolean): string {
+				const cls = isTie ? 'player-card' : isWinner ? 'player-card winner' : 'player-card loser';
+				const safeUser = escapeHtml(username);
+				const from = escapeHtml(data.from.slice(0, 10));
+				const to = escapeHtml(data.to.slice(0, 10));
+				return `
+					<div class="${cls}">
+						<div class="player-name">@${safeUser}</div>
+						<div class="player-total">
+							<span>${data.total_contributions.toLocaleString()}</span> COMMITS
+						</div>
+						<div class="player-period">${from} → ${to}</div>
+						<div class="contrib-graph">${renderGraph(data)}</div>
+					</div>
+				`;
+			}
+
+			function renderErrorCard(username: string, msg: string): string {
+				const safeUser = escapeHtml(username);
+				const safeMsg = escapeHtml(msg);
+				return `
+					<div class="player-card error-card">
+						<div class="player-name">@${safeUser}</div>
+						<div class="error-text">⚠ ${safeMsg}</div>
+					</div>
+				`;
+			}
+
+			function renderLoadingCard(username: string): string {
+				const safeUser = escapeHtml(username);
+				return `
+					<div class="player-card">
+						<div class="player-name">@${safeUser}</div>
+						<div class="loading-text">LOADING...</div>
+					</div>
+				`;
+			}
+
+			// ─── Fetch helper ─────────────────────────────────────────────
+			async function fetchContribs(username: string): Promise<ContributionData | ApiError> {
+				const res = await fetch(`/api/contributions/${encodeURIComponent(username)}`);
+				const json = await res.json() as unknown;
+				return json as ContributionData | ApiError;
+			}
+
+			// ─── Battle logic ─────────────────────────────────────────────
+			async function runBattle(): Promise<void> {
+				if (battleBtn.disabled) return;
+
+				const u1 = p1Input.value.trim();
+				const u2 = p2Input.value.trim();
+
+				clearValidationError();
+
+				if (!validateUsername(u1)) {
+					showValidationError('Invalid Player 1 username.', p1Input);
+					return;
+				}
+				if (!validateUsername(u2)) {
+					showValidationError('Invalid Player 2 username.', p2Input);
+					return;
+				}
+
+				battleBtn.disabled = true;
+				resultsEl.innerHTML = `
+					<div>${renderLoadingCard(u1)}</div>
+					<div class="battle-result">⚡ VS ⚡</div>
+					<div>${renderLoadingCard(u2)}</div>
+				`;
+
+				const [r1, r2] = await Promise.all([fetchContribs(u1), fetchContribs(u2)]);
+
+				battleBtn.disabled = false;
+
+				const d1 = isContributionData(r1) ? r1 : null;
+				const d2 = isContributionData(r2) ? r2 : null;
+
+				if (!d1 && !d2) {
+					resultsEl.innerHTML = `
+						<div>${renderErrorCard(u1, (r1 as ApiError).error ?? 'Unknown error')}</div>
+						<div class="battle-result">💥 BOTH FAILED 💥</div>
+						<div>${renderErrorCard(u2, (r2 as ApiError).error ?? 'Unknown error')}</div>
+					`;
+					return;
+				}
+
+				let bannerText = '';
+				let p1Winner = false;
+				let p2Winner = false;
+				let isTie = false;
+
+				if (d1 && d2) {
+					const c1 = d1.total_contributions;
+					const c2 = d2.total_contributions;
+					if (c1 > c2) { p1Winner = true; p2Winner = false; bannerText = `🏆 @${escapeHtml(u1)} WINS!`; }
+					else if (c2 > c1) { p1Winner = false; p2Winner = true; bannerText = `🏆 @${escapeHtml(u2)} WINS!`; }
+					else { p1Winner = false; p2Winner = false; isTie = true; bannerText = `🤝 IT'S A TIE!`; }
+				} else {
+					// One failed
+					p1Winner = d1 !== null;
+					p2Winner = d2 !== null;
+					bannerText = d1 ? `🏆 @${escapeHtml(u1)} WINS!` : `🏆 @${escapeHtml(u2)} WINS!`;
+				}
+
+				const left = d1
+					? renderCard(u1, d1, p1Winner, isTie)
+					: renderErrorCard(u1, (r1 as ApiError).error ?? 'Failed to load');
+
+				const right = d2
+					? renderCard(u2, d2, p2Winner, isTie)
+					: renderErrorCard(u2, (r2 as ApiError).error ?? 'Failed to load');
+
+				clearValidationError();
+				resultsEl.innerHTML = `
+					<div>${left}</div>
+					<div class="battle-result">${bannerText}</div>
+					<div>${right}</div>
+				`;
+			}
+
+			// ─── Event listeners ──────────────────────────────────────────
+			battleBtn.addEventListener('click', runBattle);
+
+			[p1Input, p2Input].forEach(input => {
+				input.addEventListener('keydown', (e: KeyboardEvent) => {
+					if (e.key === 'Enter') runBattle();
+				});
+			});
+		</script>
 	</body>
 </html>
