@@ -453,9 +453,14 @@
 
 			function applyTheme(alt: boolean): void {
 				document.documentElement.classList.toggle('theme-alt', alt);
-				// Label shows the theme that is currently active
+				// Display the currently active theme name on the button
 				themeBtn.textContent = alt ? '🎨 BLUE/ORANGE' : '🎨 GREEN/PURPLE';
-				themeBtn.setAttribute('aria-label', alt ? 'Switch to green/purple theme' : 'Switch to blue/orange theme');
+				themeBtn.setAttribute(
+					'aria-label',
+					alt
+						? 'Active theme: blue/orange. Click to switch to green/purple theme.'
+						: 'Active theme: green/purple. Click to switch to blue/orange theme.'
+				);
 				localStorage.setItem(THEME_KEY, alt ? 'alt' : 'default');
 			}
 

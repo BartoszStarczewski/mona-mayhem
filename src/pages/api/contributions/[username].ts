@@ -16,16 +16,12 @@ const cache = new Map<string, CacheEntry>();
 const inFlight = new Map<string, Promise<unknown>>();
 
 function evictOldest(): void {
-	let oldestKey: string | undefined;
-	let oldestTs = Infinity;
-	for (const [key, entry] of cache) {
-		if (entry.ts < oldestTs) {
-			oldestTs = entry.ts;
-			oldestKey = key;
-		}
-	}
-	if (oldestKey !== undefined) {
-		cache.delete(oldestKey);
+	// Map iteration order is insertion order. Since entries are only added once per
+	// key and timestamps are monotonically increasing, the first entry is always the
+	// oldest — making this O(1) without a separate data structure.
+	const oldest = cache.keys().next().value;
+	if (oldest !== undefined) {
+		cache.delete(oldest);
 	}
 }
 
